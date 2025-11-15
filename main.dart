@@ -6,8 +6,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Supabase.initialize(
-    url: 'https://YOUR-SUPABASE-URL.supabase.co',
-    anonKey: 'YOUR-SUPABASE-ANON-KEY',
+    url: 'https://turvagbosgfqbyykgojq.supabase.co',
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR1cnZhZ2Jvc2dmcWJ5eWtnb2pxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMyMDYxNTksImV4cCI6MjA3ODc4MjE1OX0.P_J288DLAPbSog_tNdtVK63LhuRGcNyMX2EG57gVi0s',
   );
 
   runApp(MyApp());

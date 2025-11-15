@@ -1,3 +1,4 @@
+// classroom_screen.dart
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -19,15 +20,13 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
         .collection('classrooms');
 
     if (filter == "Vacant") query = query.where('status', isEqualTo: "Vacant");
-    if (filter == "Occupied")
-      query = query.where('status', isEqualTo: "Occupied");
+    if (filter == "Occupied") query = query.where('status', isEqualTo: "Occupied");
 
     return query;
   }
 
   Future<void> _addClassroomDialog() async {
     String name = '';
-
     await showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -37,10 +36,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
           onChanged: (val) => name = val,
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel"),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
           ElevatedButton(
             onPressed: () async {
               if (name.isNotEmpty) {
@@ -48,11 +44,8 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                     .collection('departments')
                     .doc(widget.department)
                     .collection('classrooms')
-                    .doc(name) // optional: use name as doc ID
-                    .set({
-                      'name': name,
-                      'status': 'Vacant', // default, backend will update
-                    });
+                    .doc(name)
+                    .set({'name': name, 'status': 'Vacant'});
                 Navigator.pop(context);
               }
             },
@@ -73,7 +66,6 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
       body: Column(
         children: [
           const SizedBox(height: 10),
-          // Filter buttons
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: ["All", "Vacant", "Occupied"].map((f) {
@@ -82,15 +74,12 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: isSelected ? Colors.indigo : Colors.grey,
                 ),
-                onPressed: () {
-                  setState(() => filter = f);
-                },
+                onPressed: () => setState(() => filter = f),
                 child: Text(f),
               );
             }).toList(),
           ),
           const SizedBox(height: 10),
-          // Classroom list
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: getQuery().snapshots(),
@@ -99,9 +88,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Text("Error loading classrooms: ${snapshot.error}"),
-                  );
+                  return Center(child: Text("Error: ${snapshot.error}"));
                 }
                 if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                   return const Center(child: Text("No classrooms found."));
@@ -114,13 +101,20 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                     final room = rooms[index];
                     final name = room["name"] ?? room.id;
                     final status = room["status"] ?? "Unknown";
+                    final lastUpdated = room["last_updated"] != null
+                        ? (room["last_updated"] as Timestamp).toDate()
+                        : null;
+
                     return ListTile(
                       leading: Icon(
                         status == "Vacant" ? Icons.check_circle : Icons.cancel,
                         color: status == "Vacant" ? Colors.green : Colors.red,
                       ),
                       title: Text(name),
-                      subtitle: Text("Status: $status"),
+                      subtitle: Text(
+                        "Status: $status" +
+                            (lastUpdated != null ? "\nLast updated: $lastUpdated" : ""),
+                      ),
                     );
                   },
                 );

@@ -6,7 +6,10 @@ class ClassroomScreen extends StatefulWidget {
   final int departmentId;
   final String departmentName;
 
-  ClassroomScreen({required this.departmentId, required this.departmentName});
+  ClassroomScreen({
+    required this.departmentId,
+    required this.departmentName,
+  });
 
   @override
   _ClassroomScreenState createState() => _ClassroomScreenState();
@@ -14,9 +17,11 @@ class ClassroomScreen extends StatefulWidget {
 
 class _ClassroomScreenState extends State<ClassroomScreen> {
   final supabase = Supabase.instance.client;
+
   List classrooms = [];
   String filter = 'all';
-  late RealtimeSubscription subscription;
+
+  RealtimeChannel? channel;
 
   @override
   void initState() {
@@ -25,32 +30,45 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     setupRealtime();
   }
 
-  void fetchClassrooms() async {
-    final response = await supabase
-        .from('classrooms')
-        .select()
-        .eq('department_id', widget.departmentId)
-        .execute();
-    if (response.error == null) {
+  /// Fetch classrooms for department
+  Future<void> fetchClassrooms() async {
+    try {
+      final data = await supabase
+          .from('classrooms')
+          .select()
+          .eq('department_id', widget.departmentId);
+
       setState(() {
-        classrooms = response.data;
+        classrooms = data;
       });
+    } catch (e) {
+      print("Error fetching classrooms: $e");
     }
   }
 
+  /// Realtime updates for classroom status
   void setupRealtime() {
-    subscription = supabase
-        .from('classrooms')
-        .on(SupabaseEventTypes.update, (payload) {
-      if (payload.newRecord['department_id'] == widget.departmentId) {
+    channel = supabase.channel('classroom_updates')
+  ..onPostgresChanges(
+    event: PostgresChangeEvent.update,
+    schema: 'public',
+    table: 'classrooms',
+    callback: (payload) {
+      final updated = payload.newRecord;
+      if (updated['department_id'] == widget.departmentId) {
         fetchClassrooms();
       }
-    }).subscribe();
+    },
+  )
+  .subscribe();
+
   }
 
   @override
   void dispose() {
-    supabase.removeSubscription(subscription);
+    if (channel != null) {
+      supabase.removeChannel(channel!);
+    }
     super.dispose();
   }
 
@@ -62,31 +80,84 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.departmentName} Classrooms')),
+      appBar: AppBar(
+        title: Text('${widget.departmentName} Classrooms'),
+      ),
       body: Column(
         children: [
+          const SizedBox(height: 10),
+
+          /// Filter buttons
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              ElevatedButton(onPressed: () => setState(() => filter = 'all'), child: Text('All')),
-              ElevatedButton(onPressed: () => setState(() => filter = 'vacant'), child: Text('Vacant')),
-              ElevatedButton(onPressed: () => setState(() => filter = 'occupied'), child: Text('Occupied')),
+              FilterButton(
+                title: "All",
+                selected: filter == 'all',
+                onTap: () => setState(() => filter = 'all'),
+              ),
+              FilterButton(
+                title: "Vacant",
+                selected: filter == 'vacant',
+                onTap: () => setState(() => filter = 'vacant'),
+              ),
+              FilterButton(
+                title: "Occupied",
+                selected: filter == 'occupied',
+                onTap: () => setState(() => filter = 'occupied'),
+              ),
             ],
           ),
+
+          const SizedBox(height: 10),
+
+          /// Grid of classrooms
           Expanded(
             child: GridView.builder(
-              padding: EdgeInsets.all(10),
+              padding: const EdgeInsets.all(10),
               itemCount: filtered.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2, childAspectRatio: 3/2, crossAxisSpacing: 10, mainAxisSpacing: 10),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2, 
+                childAspectRatio: 3 / 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+              ),
               itemBuilder: (context, index) {
                 final cls = filtered[index];
-                return ClassroomTile(name: cls['name'], status: cls['status']);
+
+                return ClassroomTile(
+                  name: cls['name'],
+                  status: cls['status'],
+                );
               },
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Small reusable button widget
+class FilterButton extends StatelessWidget {
+  final String title;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const FilterButton({
+    required this.title,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: selected ? Colors.blue : Colors.grey,
+      ),
+      onPressed: onTap,
+      child: Text(title),
     );
   }
 }

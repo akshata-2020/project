@@ -3,82 +3,90 @@ from utils import is_classroom_occupied
 from supabase import create_client, Client
 import os
 import time
+import threading
 
-# Supabase credentials
+# -------------------------------
+# Supabase Credentials
+# -------------------------------
 SUPABASE_URL = "https://turvagbosgfqbyykgojq.supabase.co"
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR1cnZhZ2Jvc2dmcWJ5eWtnb2pxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMyMDYxNTksImV4cCI6MjA3ODc4MjE1OX0.P_J288DLAPbSog_tNdtVK63LhuRGcNyMX2EG57gVi0s"
-
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
+# -------------------------------
+# FastAPI App
+# -------------------------------
 app = FastAPI()
 
-# Map of departments and classrooms to video files
+# -------------------------------
+# Base video folder
+# -------------------------------
+BASE_PATH = r"C:\Users\hituk\cvapp\backend\videos"
+
+# -------------------------------
+# Classroom → Video Mapping
+# -------------------------------
 CLASSROOM_VIDEOS = {
-    "cs_class1": "videos/cs_class1.mp4",
-    "cs_class2": "videos/cs_class2.mp4",
-    "cs_class3": "videos/cs_class3.mp4",
-    "cs_class4": "videos/cs_class4.mp4",
-    
-    "it_class1": "videos/it_class1.mp4",
-    "it_class2": "videos/it_class2.mp4",
-    "it_class3": "videos/it_class3.mp4",
-    "it_class4": "videos/it_class4.mp4",
-    
-    "ee_class1": "videos/ee_class1.mp4",
-    "ee_class2": "videos/ee_class2.mp4",
-    "ee_class3": "videos/ee_class3.mp4",
-    "ee_class4": "videos/ee_class4.mp4",
-    
-    "me_class1": "videos/me_class1.mp4",
-    "me_class2": "videos/me_class2.mp4",
-    "me_class3": "videos/me_class3.mp4",
-    "me_class4": "videos/me_class4.mp4",
-    
-    "ce_class1": "videos/ce_class1.mp4",
-    "ce_class2": "videos/ce_class2.mp4",
-    "ce_class3": "videos/ce_class3.mp4",
-    "ce_class4": "videos/ce_class4.mp4",
-    
-    "ec_class1": "videos/ec_class1.mp4",
-    "ec_class2": "videos/ec_class2.mp4",
-    "ec_class3": "videos/ec_class3.mp4",
-    "ec_class4": "videos/ec_class4.mp4",
+    f"cs_class{i}": f"{BASE_PATH}\\cs_class{i}.mp4" for i in range(1, 4 + 1)
+} | {
+    f"it_class{i}": f"{BASE_PATH}\\it_class{i}.mp4" for i in range(1, 4 + 1)
+} | {
+    f"ee_class{i}": f"{BASE_PATH}\\ee_class{i}.mp4" for i in range(1, 4 + 1)
+} | {
+    f"me_class{i}": f"{BASE_PATH}\\me_class{i}.mp4" for i in range(1, 4 + 1)
+} | {
+    f"ce_class{i}": f"{BASE_PATH}\\ce_class{i}.mp4" for i in range(1, 4 + 1)
+} | {
+    f"ec_class{i}": f"{BASE_PATH}\\ec_class{i}.mp4" for i in range(1, 4 + 1)
 }
 
-
+# -------------------------------
+# Update Classroom Status
+# -------------------------------
 def update_classroom_status(classroom_name):
     video_path = CLASSROOM_VIDEOS[classroom_name]
-    status = is_classroom_occupied(video_path)
-    # Update Supabase
-    response = (
-    supabase
-    .from_("classrooms")
-    .update({"status": status})
-    .eq("name", classroom_name)
-    .execute()
-)
 
-    print(f"{classroom_name} updated to {status}")
+    print(f"\n[INFO] Processing {classroom_name}")
+    print("Path:", video_path)
+    print("Exists:", os.path.exists(video_path))
+
+    status = is_classroom_occupied(video_path)
+
+    # Update in Supabase
+    response = (
+        supabase
+        .from_("classrooms")
+        .update({"status": status})
+        .eq("name", classroom_name)
+        .execute()
+    )
+
+    print(f"[UPDATE] {classroom_name} → {status}")
     return status
 
+# -------------------------------
+# API Route to Manually Update All
+# -------------------------------
 @app.get("/update_all")
 def update_all_classrooms():
-    for classroom in CLASSROOM_VIDEOS.keys():
+    for classroom in CLASSROOM_VIDEOS:
         update_classroom_status(classroom)
-    return {"message": "All classrooms updated"}
+    return {"message": "All classrooms updated successfully"}
 
-# Background loop to update every 10 seconds
-def run_continuous_update():
+# -------------------------------
+# Continuous Auto Updater
+# -------------------------------
+def continuous_update():
     while True:
-        for classroom in CLASSROOM_VIDEOS.keys():
-            update_classroom_status(classroom)
-        time.sleep(10)  # adjust for faster or slower updates
+        print("\n[LOOP] Updating all classrooms...")
+        for classroom_name in CLASSROOM_VIDEOS:
+            update_classroom_status(classroom_name)
+        time.sleep(10)
 
+# -------------------------------
+# Start Background Thread + Server
+# -------------------------------
 if __name__ == "__main__":
-    import threading
-    threading.Thread(target=run_continuous_update, daemon=True).start()
+    threading.Thread(target=continuous_update, daemon=True).start()
+
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
-
-
-
